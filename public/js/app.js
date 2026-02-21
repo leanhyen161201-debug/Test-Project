@@ -24,26 +24,43 @@ function logout() {
 
 function checkAuth() {
   const token = getToken();
-  if (!token) {
+  const user = getUser();
+  if (!token || !user) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     window.location.href = '/login';
     return false;
   }
   state.token = token;
-  state.user = getUser();
+  state.user = user;
   return true;
 }
 
 // ========== API Helper ==========
 async function api(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${state.token}`,
-      ...options.headers,
-    },
-  });
-  const data = await res.json();
+  let res;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${state.token}`,
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    throw new Error('网络请求失败，请检查网络连接');
+  }
+  let data;
+  try {
+    data = await res.json();
+  } catch (err) {
+    if (res.status === 401) {
+      logout();
+      return;
+    }
+    throw new Error('服务器响应异常');
+  }
   if (res.status === 401) {
     logout();
     return;
@@ -137,6 +154,10 @@ function navigate(page) {
 
 function renderSidebar() {
   const nav = document.getElementById('sidebarNav');
+  if (!state.user || !state.user.role) {
+    logout();
+    return;
+  }
   const sections = {};
   Object.entries(pages).forEach(([key, p]) => {
     if (p.roles && !p.roles.includes(state.user.role)) return;
@@ -158,15 +179,22 @@ function renderSidebar() {
 }
 
 function initApp() {
-  if (!checkAuth()) return;
-  renderSidebar();
+  try {
+    if (!checkAuth()) return;
+    renderSidebar();
 
-  // User info
-  document.getElementById('userName').textContent = state.user.name;
-  document.getElementById('userRole').textContent = roleLabels[state.user.role] || state.user.role;
-  document.getElementById('userAvatar').textContent = state.user.name.charAt(0);
+    // User info
+    document.getElementById('userName').textContent = state.user.name;
+    document.getElementById('userRole').textContent = roleLabels[state.user.role] || state.user.role;
+    document.getElementById('userAvatar').textContent = state.user.name.charAt(0);
 
-  navigate('dashboard');
+    navigate('dashboard');
+  } catch (err) {
+    console.error('initApp error:', err);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = '/login';
+  }
 }
 
 // ========== Dashboard ==========

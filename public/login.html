@@ -42,10 +42,27 @@
   </div>
 
   <script>
-    // If already logged in, redirect to dashboard
-    if (localStorage.getItem('token')) {
-      window.location.href = '/';
-    }
+    // If already logged in, verify token and redirect to dashboard
+    (async function checkExistingToken() {
+      const token = localStorage.getItem('token');
+      const user = localStorage.getItem('user');
+      if (token && user) {
+        try {
+          const res = await fetch('/api/auth/me', {
+            headers: { 'Authorization': 'Bearer ' + token }
+          });
+          if (res.ok) {
+            window.location.href = '/';
+          } else {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+          }
+        } catch (e) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
+      }
+    })();
 
     async function handleLogin(e) {
       e.preventDefault();
