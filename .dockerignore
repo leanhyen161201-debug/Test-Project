@@ -1,0 +1,5 @@
+node_modules
+parking.db
+parking.db-shm
+parking.db-wal
+.git
